@@ -106,9 +106,12 @@ body { background: linear-gradient(135deg,#24145F 0%,#5935A8 55%,#B02EAA 100%); 
     <h1>The Population Remix</h1>
 </header>
 
-<main class="map-frame"><div id="map"></div></main>
+    <main class="map-frame"><div id="map"></div></main>
 <footer class="map-footer"><span>15 U.S. Cities | 1950–2020 Census Data</span><span>Interactive Cartography • Lab 7 ✦</span></footer>
+<p class="ai-credit"><strong>AI usage statement:</strong> I used Claude (Anthropic) to assist with troubleshooting  It assisted me with troubleshooting code and understanding JavaScript functions.  </p>
 </div>
+
+
 <script>
 var map = L.map('map').setView([39,-98],4);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
