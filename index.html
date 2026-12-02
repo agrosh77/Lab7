@@ -92,8 +92,9 @@ body { background: linear-gradient(135deg,#24145F 0%,#5935A8 55%,#B02EAA 100%); 
  .time-control { gap:6px; padding:8px; }
  .range-slider { width:90px; }
  .population-legend { padding:8px; font-size:10px; }
-
 }
+.ai-credit { color: white; font-size: 11px; line-height: 1.5; padding: 12px 5px; }
+.ai-credit a { color: #35E5E5; }
 </style>
 </head>
 <body>
@@ -107,11 +108,10 @@ body { background: linear-gradient(135deg,#24145F 0%,#5935A8 55%,#B02EAA 100%); 
     <h1>The Population Remix</h1>
 </header>
 
-    <main class="map-frame"><div id="map"></div></main>
+<main class="map-frame"><div id="map"></div></main>
 <footer class="map-footer"><span>15 U.S. Cities | 1950–2020 Census Data</span><span>Interactive Cartography • Lab 7 ✦</span></footer>
-<p style="color: #FFFFFF;"><strong>AI usage statement:</strong> I used Claude (Anthropic) to assist with troubleshooting  It assisted me with troubleshooting code and understanding JavaScript functions.  </p>
+<p class="ai-credit" style="color: #FFFFFF;"><strong>AI usage statement:</strong>I used Claude (Anthropic) to assist with troubleshooting code and understanding JavaScript functions.</p>
 </div>
-
 
 <script>
 var map = L.map('map').setView([39,-98],4);
@@ -119,31 +119,31 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map
  attribution:'Tiles &copy; Esri', maxZoom:19
 }).addTo(map);
 
+
 var cities;
 var slider;
-var animationTimer = null;
-var playButton;
 
-function processData(geojson) {
- var timestamps = [];
- var min = Infinity;
- var max = -Infinity;
- geojson.features.forEach(function(feature) {
-  var props = feature.properties;
-  Object.keys(props).forEach(function(attribute) {
-   if (/^(19|20)\d{2}$/.test(attribute)) {
-    if (timestamps.indexOf(attribute) === -1) timestamps.push(attribute);
-    var value = Number(props[attribute]);
-    if (Number.isFinite(value)) {
-     min = Math.min(min,value);
-     max = Math.max(max,value);
+function processData(data) {
+    var timestamps = [];
+    var min = Infinity;
+    var max = -Infinity;
+    for (var feature in data.features) {
+        var properties = data.features[feature].properties;
+        for (var attribute in properties) {
+            if (attribute != 'id' && attribute != 'name' &&
+                attribute != 'latitude' && attribute != 'longitude') {
+                if (timestamps.indexOf(attribute) === -1) {
+                    timestamps.push(attribute);
+                }
+                var value = Number(properties[attribute]);
+                if (value < min) { min = value; }
+                if (value > max) { max = value; }
+            }
+        }
     }
-   }
-  });
- });
- timestamps.sort(function(a,b){ return Number(a)-Number(b); });
- return {timestamps:timestamps,min:min,max:max};
+    return {timestamps: timestamps, min: min, max: max};
 }
+
 
 function calcPropRadius(population) {
  var scaleFactor = .001;
@@ -186,98 +186,98 @@ function updatePropSymbols(timestamp) {
  });
 }
 
+
 function createSliderUI(timestamps) {
- var control = L.control({position:'bottomleft'});
- control.onAdd = function() {
-  var container = L.DomUtil.create('div','time-control');
-  L.DomEvent.disableClickPropagation(container);
-  L.DomEvent.disableScrollPropagation(container);
-  slider = L.DomUtil.create('input','range-slider',container);
-  slider.type='range';slider.min=0;slider.max=timestamps.length-1;
-  slider.step=1;slider.value=0;
-  slider.setAttribute('aria-label','Census year');
-  var label = L.DomUtil.create('output','temporal-legend',container);
-  label.textContent=timestamps[0];
-  slider.addEventListener('input',function() {
-   stopAnimation();
-   showTimestamp(timestamps[Number(slider.value)]);
-  });
-  return container;
- };
- control.addTo(map);
+    var sliderControl = L.control({position: 'bottomleft'});
+    sliderControl.onAdd = function(map) {
+        var container = L.DomUtil.create('div', 'time-control');
+        L.DomEvent.disableClickPropagation(container);
+        slider = L.DomUtil.create('input', 'range-slider', container);
+        slider.type = 'range';
+        slider.min = 0;
+        slider.max = timestamps.length - 1;
+        slider.step = 1;
+        slider.value = 0;
+        slider.setAttribute('aria-label', 'Year');
+        var label = L.DomUtil.create('output', 'temporal-legend', container);
+        label.textContent = timestamps[0];
+        slider.addEventListener('input', function() {
+            showTimestamp(timestamps[slider.value]);
+        });
+        return container;
+    };
+    sliderControl.addTo(map);
 }
 
 function showTimestamp(timestamp) {
- updatePropSymbols(timestamp);
- document.querySelector('.temporal-legend').textContent=timestamp;
-}
-
-function stopAnimation() {
- if (animationTimer !== null) clearInterval(animationTimer);
- animationTimer=null;
- if (playButton) playButton.textContent='Play';
+    updatePropSymbols(timestamp);
+    document.querySelector('.temporal-legend').textContent = timestamp;
 }
 
 function createPlayButton(timestamps) {
- playButton = L.DomUtil.create('button','play-button');
- playButton.type='button';
- playButton.textContent='Play';
- document.querySelector('.time-control').prepend(playButton);
- playButton.addEventListener('click',function() {
-  if (animationTimer !== null) {stopAnimation();return;}
-  if (Number(slider.value)>=timestamps.length-1) {
-   slider.value=0;
-   showTimestamp(timestamps[0]);
-  }
-  playButton.textContent='Pause';
-  animationTimer=setInterval(function() {
-   var next=Number(slider.value)+1;
-   if (next>=timestamps.length) {stopAnimation();return;}
-   slider.value=next;
-   showTimestamp(timestamps[next]);
-   if (next===timestamps.length-1) stopAnimation();
-  },1000);
- });
+    var speed = 1000;
+    var timer = null;
+    var button = L.DomUtil.create('button', 'play-button');
+    button.textContent = 'Play';
+    document.querySelector('.time-control').prepend(button);
+    button.addEventListener('click', function() {
+        if (timer !== null) {
+            stopPlaying();
+            return;
+        }
+        if (Number(slider.value) === timestamps.length - 1) {
+            slider.value = 0;
+            showTimestamp(timestamps[0]);
+        }
+        button.textContent = 'Pause';
+        timer = setInterval(function() {
+            var next = Number(slider.value) + 1;
+            slider.value = next;
+            showTimestamp(timestamps[next]);
+            if (next === timestamps.length - 1) {
+                stopPlaying();
+            }
+        }, speed);
+    });
+    function stopPlaying() {
+        clearInterval(timer);
+        timer = null;
+        button.textContent = 'Play';
+    }
 }
 
-function createLegend() {
- var legend = L.control({position:'bottomright'});
- legend.onAdd = function() {
-  var container = L.DomUtil.create('div','population-legend');
-  L.DomEvent.disableClickPropagation(container);
-  L.DomEvent.disableScrollPropagation(container);
-  var title = document.createElement('h3');
-  title.textContent='POPULATION SIZE';
-  container.appendChild(title);
-  var subtitle = document.createElement('p');
-  subtitle.className='legend-subtitle';
-  subtitle.textContent='Circle area represents population';
-  container.appendChild(subtitle);
-  [8000000,4000000,1000000].forEach(function(value) {
-   var row=document.createElement('div');
-   row.className='legend-row';
-   var circle=document.createElement('span');
-   circle.className='legend-circle';
-   var diameter=2*calcPropRadius(value);
-   circle.style.width=diameter+'px';
-   circle.style.height=diameter+'px';
-   var label=document.createElement('span');
-   label.className='legend-label';
-   label.textContent=value.toLocaleString();
-   row.appendChild(circle);
-   row.appendChild(label);
-   container.appendChild(row);
-  });
-  return container;
- };
- legend.addTo(map);
+
+function createLegend(min, max) {
+    if (min < 10) { min = 10; }
+    function roundNumber(inNumber) {
+        var unit = Math.pow(10, Math.floor(Math.log10(inNumber)) - 1);
+        return Math.round(inNumber / unit) * unit;
+    }
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function(map) {
+        var container = L.DomUtil.create('div', 'population-legend');
+        L.DomEvent.disableClickPropagation(container);
+        container.innerHTML = '<h3>POPULATION SIZE</h3><p class="legend-subtitle">Circle area represents population</p>';
+        var classes = [roundNumber(min), roundNumber((max-min)/2), roundNumber(max)];
+        for (var i = 0; i < classes.length; i++) {
+            var row = L.DomUtil.create('div', 'legend-row', container);
+            var circle = L.DomUtil.create('span', 'legend-circle', row);
+            var radius = calcPropRadius(classes[i]);
+            circle.style.width = radius * 2 + 'px';
+            circle.style.height = radius * 2 + 'px';
+            var label = L.DomUtil.create('span', 'legend-label', row);
+            label.textContent = classes[i].toLocaleString();
+        }
+        return container;
+    };
+    legend.addTo(map);
 }
 
-var info=processData(data);
-createPropSymbols(info.timestamps,data);
+var info = processData(data);
+createPropSymbols(info.timestamps, data);
 createSliderUI(info.timestamps);
 createPlayButton(info.timestamps);
-createLegend();
+createLegend(info.min, info.max);
 </script>
 </body>
 </html>
